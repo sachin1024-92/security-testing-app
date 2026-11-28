@@ -22,7 +22,7 @@ st.set_page_config(page_title="Hardware Security Testing Toolkit", layout="wide"
 st.title("🛡️ Hardware Security Testing Toolkit for AI Accelerators")
 st.caption(
     "Defensive research on hardware security and AI-accelerator architectures at PDPM IIITDM Jabalpur | "
-    "Vulnerability analysis & secure design validation | Security Maintainer: Sachin Majhee"
+    "Vulnerability analysis & secure design validation | Security Maintainer: Sachin"
 )
 
 tab1, tab2, tab3, tab4 = st.tabs(
@@ -135,6 +135,6 @@ with tab4:
 st.sidebar.title("About")
 st.sidebar.info(
     "Defensive research on hardware security and AI-accelerator architectures at PDPM IIITDM Jabalpur.\n"
-    "Including vulnerability analysis and secure design validation.\nSecurity Maintainer: Sachin Majhee"
+    "Including vulnerability analysis and secure design validation.\nSecurity Maintainer: Sachin"
 )
 st.sidebar.warning("Educational / research tool. All side-channel and fault data is simulated.")

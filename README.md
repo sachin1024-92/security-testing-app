@@ -1,6 +1,6 @@
 # Hardware Security Testing Toolkit for AI Accelerators
 
-**Security Maintainer:** Sachin Majhee (@sachin1024-92)
+**Security Maintainer:** Sachin (@sachin1024-92)
 
 ## Overview
 Defensive research on hardware security and AI-accelerator architectures at PDPM IIITDM Jabalpur, including vulnerability analysis and secure design validation for research systems and related open hardware designs.
@@ -42,7 +42,7 @@ python -m pytest
 ```
 
 ## Role
-- **Security Maintainer:** Sachin Majhee
+- **Security Maintainer:** Sachin
 - Responsible for security-related updates, vulnerability assessments of the toolkit itself, and alignment with PhD research goals in defensive hardware security for AI accelerators.
 
 ## Disclaimer
