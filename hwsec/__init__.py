@@ -3,7 +3,7 @@
 from .faults import FAULT_TYPES, apply_fault, fault_sweep
 from .integrity import HASH_ALGORITHMS, compute_hash, verify_hash
 from .sidechannel import hamming_weight, leakage_correlation, second_order_correlation
-from .sidechannel import simulate_power_trace, traces_needed
+from .sidechannel import simulate_power_trace, traces_needed, tvla_fixed_vs_random, welch_t
 
 __all__ = [
     "FAULT_TYPES",
@@ -16,5 +16,7 @@ __all__ = [
     "second_order_correlation",
     "simulate_power_trace",
     "traces_needed",
+    "tvla_fixed_vs_random",
     "verify_hash",
+    "welch_t",
 ]
