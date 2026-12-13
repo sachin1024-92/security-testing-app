@@ -176,3 +176,40 @@ def test_app_hides_second_order_figures_without_masking():
     labels = [m.label for m in at.metric]
     assert "Measured correlation" in labels
     assert "Second-order correlation" not in labels
+
+
+# --- fixed-vs-random t-test ---------------------------------------------------
+from hwsec import tvla_fixed_vs_random, welch_t  # noqa: E402
+
+
+def test_welch_t_hand_worked():
+    # means 2 and 5, sample variances 1 and 1, n = 3 each: t = -3 / sqrt(2/3)
+    assert welch_t([1, 2, 3], [4, 5, 6]) == pytest.approx(-3 / math.sqrt(2 / 3))
+    assert welch_t([1, 1], [1, 1]) == 0.0
+    with pytest.raises(ValueError):
+        welch_t([1], [1, 2])
+
+
+def test_tvla_unmasked_leaks_first_order():
+    res = tvla_fixed_vs_random(2000, data_width=16, noise_sigma=1.0, seed=1)
+    assert res["first_order_leak"]
+    assert abs(res["t1"]) > 50
+
+
+def test_tvla_masked_hides_first_order_but_not_second():
+    res = tvla_fixed_vs_random(20000, data_width=8, noise_sigma=0.5, seed=3, masked=True)
+    assert not res["first_order_leak"]
+    assert res["second_order_leak"]
+
+
+def test_tvla_rejects_bad_inputs():
+    with pytest.raises(ValueError):
+        tvla_fixed_vs_random(1)
+    with pytest.raises(ValueError):
+        tvla_fixed_vs_random(100, data_width=8, fixed_value=256)
+
+
+def test_refactor_keeps_masked_trace_reproducible():
+    a = simulate_power_trace(50, 8, 0.3, seed=9, masked=True)
+    b = simulate_power_trace(50, 8, 0.3, seed=9, masked=True)
+    assert np.array_equal(a["power"], b["power"]) and "masks" in a

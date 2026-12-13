@@ -13,6 +13,7 @@ from hwsec import (
     second_order_correlation,
     simulate_power_trace,
     traces_needed,
+    tvla_fixed_vs_random,
     verify_hash,
 )
 from hwsec.sidechannel import expected_correlation
@@ -73,6 +74,24 @@ with tab1:
                 "Lower correlation means more traces are needed to exploit the leakage. Masking and hiding "
                 "aim to push that number beyond what an attacker can collect."
             )
+
+    st.subheader("Fixed-vs-random t-test (TVLA style)")
+    st.write(
+        "Uses the width, noise, seed and masking settings above. One group of simulated traces always "
+        "processes the same value, the other random values; Welch's t-test compares them. |t| above 4.5 "
+        "is the usual line for calling a design leaky."
+    )
+    t1c, t2c = st.columns(2)
+    per_group = t1c.number_input("Traces per group", 10, 100000, 5000)
+    fixed_value = t2c.number_input("Fixed value", 0, 2**data_width - 1, 0)
+    if st.button("Run t-test"):
+        res = tvla_fixed_vs_random(int(per_group), data_width, noise_sigma, int(fixed_value), int(seed), masked)
+        k1, k2 = st.columns(2)
+        k1.metric("First-order |t|", f"{abs(res['t1']):.1f}", "leaks" if res["first_order_leak"] else "passes",
+                  delta_color="inverse" if res["first_order_leak"] else "normal")
+        k2.metric("Second-order |t|", f"{abs(res['t2']):.1f}", "leaks" if res["second_order_leak"] else "passes",
+                  delta_color="inverse" if res["second_order_leak"] else "normal")
+        st.caption("A pass only means no leakage was seen with this many traces on this simulated model.")
 
 with tab2:
     st.header("Fault Impact Estimator")
