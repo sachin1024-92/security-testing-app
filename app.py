@@ -10,6 +10,8 @@ from hwsec import (
     compute_hash,
     fault_sweep,
     leakage_correlation,
+    parity_coverage,
+    parity_detects,
     second_order_correlation,
     simulate_power_trace,
     traces_needed,
@@ -95,23 +97,42 @@ with tab1:
 
 with tab2:
     st.header("Fault Impact Estimator")
-    st.write("Effect of a single-bit fault on an unsigned accumulator, as found in MAC units of AI accelerators.")
+    st.write(
+        "Effect of a fault on an unsigned accumulator, as found in MAC units of AI accelerators: "
+        "one bit, or a burst of adjacent bits as laser and clock-glitch faults often cause."
+    )
     width = st.selectbox("Register width (bits)", [8, 16, 24, 32], index=3)
     original_value = st.number_input("Original accumulator value", 0, 2**width - 1, min(1000, 2**width - 1))
     fault_type = st.selectbox("Fault type", FAULT_TYPES)
-    bit_position = st.slider("Bit position affected", 0, width - 1, min(5, width - 1))
-    faulty = apply_fault(int(original_value), bit_position, fault_type, width)
+    burst = st.slider("Adjacent bits affected (burst length)", 1, 4, 1)
+    bit_position = st.slider("Lowest bit affected", 0, width - burst, min(5, width - burst))
+    faulty = apply_fault(int(original_value), bit_position, fault_type, width, burst)
     delta = abs(faulty - int(original_value))
-    f1, f2, f3 = st.columns(3)
+    f1, f2, f3, f4 = st.columns(4)
     f1.metric("Faulty value", f"{faulty:,}")
     f2.metric("Absolute error", f"{delta:,}")
     f3.metric("Relative error", f"{delta / original_value:.2%}" if original_value else "n/a")
     if delta == 0:
-        st.caption("This fault is masked: the bit already had the stuck-at value.")
-    sweep = pd.DataFrame(fault_sweep(int(original_value), fault_type, width)).set_index("bit")
-    st.subheader("Error by bit position")
+        f4.metric("Parity check", "no error")
+        st.caption("This fault is masked: the bits already had the stuck-at value.")
+    else:
+        f4.metric("Parity check", "detected" if parity_detects(int(original_value), faulty) else "missed")
+    sweep = pd.DataFrame(fault_sweep(int(original_value), fault_type, width, burst)).set_index("bit")
+    st.subheader("Error by lowest bit affected")
     st.bar_chart(sweep["abs_error"])
-    st.info("Faults in high-order bits dominate the error, which is why they are the first to protect with parity or redundancy.")
+    cov = parity_coverage(int(original_value), fault_type, width, burst)
+    if cov["coverage"] is None:
+        st.write("Single parity bit: no fault position changes this value.")
+    else:
+        st.write(
+            f"Single parity bit: detects {cov['detected']} of the {cov['effective']} fault positions "
+            f"that change the value ({cov['coverage']:.0%})."
+        )
+    st.info(
+        "Faults in high-order bits dominate the error, which is why they are the first to protect. "
+        "One parity bit catches any fault that changes an odd number of bits but misses an even number, "
+        "so multi-bit bursts need stronger codes (e.g. SEC-DED) or redundant computation."
+    )
 
 with tab3:
     st.header("Secure Design Checklist for AI / Neuromorphic Hardware")

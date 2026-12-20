@@ -213,3 +213,71 @@ def test_refactor_keeps_masked_trace_reproducible():
     a = simulate_power_trace(50, 8, 0.3, seed=9, masked=True)
     b = simulate_power_trace(50, 8, 0.3, seed=9, masked=True)
     assert np.array_equal(a["power"], b["power"]) and "masks" in a
+
+
+# --- burst faults and parity detection -------------------------------------
+from hwsec import parity, parity_coverage, parity_detects  # noqa: E402
+
+
+def test_burst_faults_hand_worked():
+    # 1000 = 0b1111101000
+    assert apply_fault(1000, 3, "bit-flip", burst=2) == 1000 ^ 0b11000 == 1008
+    assert apply_fault(1000, 3, "stuck-at-0", burst=3) == 1000 & ~0b111000 == 960
+    assert apply_fault(1000, 0, "stuck-at-1", burst=4) == 1000 | 0b1111 == 1007
+    assert apply_fault(0, 6, "bit-flip", width=8, burst=2) == 0b11000000
+
+
+def test_burst_of_one_is_the_single_bit_model():
+    for kind in ("bit-flip", "stuck-at-0", "stuck-at-1"):
+        for bit in range(16):
+            assert apply_fault(12345, bit, kind, 16, burst=1) == apply_fault(12345, bit, kind, 16)
+
+
+def test_burst_validation():
+    with pytest.raises(ValueError, match="runs past"):
+        apply_fault(0, 7, "bit-flip", width=8, burst=2)
+    with pytest.raises(ValueError, match="burst"):
+        apply_fault(0, 0, "bit-flip", width=8, burst=0)
+
+
+def test_parity():
+    assert [parity(v) for v in (0, 1, 3, 7, 0b1011)] == [0, 1, 0, 1, 1]
+    with pytest.raises(ValueError):
+        parity(-1)
+
+
+def test_parity_detects_odd_but_not_even_bit_errors():
+    assert parity_detects(1000, apply_fault(1000, 4, "bit-flip"))
+    assert not parity_detects(1000, apply_fault(1000, 4, "bit-flip", burst=2))
+    assert parity_detects(1000, apply_fault(1000, 4, "bit-flip", burst=3))
+
+
+def test_sweep_with_burst_covers_every_start_position():
+    rows = fault_sweep(1000, "bit-flip", width=16, burst=3)
+    assert [r["bit"] for r in rows] == list(range(14))
+    assert all(r["bits_changed"] == 3 and r["parity_detects"] for r in rows)
+
+
+def test_parity_coverage_for_bit_flips():
+    assert parity_coverage(1000, "bit-flip", 16, burst=1) == {"effective": 16, "detected": 16, "coverage": 1.0}
+    assert parity_coverage(1000, "bit-flip", 16, burst=2) == {"effective": 15, "detected": 0, "coverage": 0.0}
+
+
+def test_parity_coverage_for_stuck_at_counts_only_real_errors():
+    # 0b11110000 stuck-at-0 in 2-bit bursts (starts 0-6): 0-2 change nothing, 3 changes one bit (bit 4),
+    # 4, 5 and 6 change two bits.
+    cov = parity_coverage(0b11110000, "stuck-at-0", width=8, burst=2)
+    assert cov == {"effective": 4, "detected": 1, "coverage": 0.25}
+    assert parity_coverage(0, "stuck-at-0", width=8)["coverage"] is None
+
+
+def test_app_burst_slider_reports_missed_parity():
+    from streamlit.testing.v1 import AppTest
+
+    app = pathlib.Path(__file__).resolve().parent.parent / "app.py"
+    at = AppTest.from_file(str(app)).run(timeout=30)
+    next(s for s in at.slider if s.label.startswith("Adjacent bits")).set_value(2)
+    at.run(timeout=30)
+    assert not at.exception
+    assert any(m.label == "Parity check" and m.value == "missed" for m in at.metric)
+    assert any("detects 0 of the 31" in md.value for md in at.markdown)
